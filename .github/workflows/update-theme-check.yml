@@ -102,8 +102,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NODE_VERSION="$(ruby -ryaml -e 'puts YAML.safe_load_file(ARGV[0]).fetch("up").find { |item| item.is_a?(Hash) && item.key?("node") }.fetch("node").fetch("version")' upstream/theme-tools/dev.yml)"
-          [[ "$NODE_VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -f upstream/theme-tools/dev.yml ]]; then
+            NODE_VERSION="$(ruby -ryaml -e 'puts YAML.safe_load_file(ARGV[0]).fetch("up").find { |item| item.is_a?(Hash) && item.key?("node") }.fetch("node").fetch("version")' upstream/theme-tools/dev.yml)"
+            VERSION_PATTERN='^v?[0-9]+\.[0-9]+\.[0-9]+$'
+          else
+            NODE_VERSION="$(ruby -ryaml -e 'job = YAML.safe_load_file(ARGV[0]).fetch("jobs").fetch("publish-npm"); step = job.fetch("steps").find { |item| item["uses"].to_s.start_with?("actions/setup-node@") }; abort "Missing actions/setup-node in publish-npm" unless step; puts step.fetch("with").fetch("node-version")' upstream/theme-tools/.github/workflows/release.yml)"
+            VERSION_PATTERN='^v?[0-9]+(\.[0-9]+\.[0-9]+)?$'
+          fi
+          if [[ ! "$NODE_VERSION" =~ $VERSION_PATTERN ]]; then
+            echo "::error::Invalid upstream Node.js version: $NODE_VERSION"
+            exit 1
+          fi
           echo "version=${NODE_VERSION#v}" >> "$GITHUB_OUTPUT"
 
       - name: Setup upstream Node.js
@@ -165,7 +174,12 @@ jobs:
           set -euo pipefail
           test -f upstream/theme-tools/packages/theme-check-node/dist/cli.js
           test -f upstream/theme-tools/packages/vscode-extension/dist/node/extension.js
-          test -f upstream/theme-tools/packages/vscode-extension/syntaxes/package.json
+          if [[ -f upstream/theme-tools/packages/liquid-tm-grammar/package.json ]]; then
+            test -s upstream/theme-tools/packages/vscode-extension/dist/grammars/liquid.tmLanguage.json
+            test -s upstream/theme-tools/packages/vscode-extension/dist/grammars/liquid-injection.tmLanguage.json
+          else
+            test -f upstream/theme-tools/packages/vscode-extension/syntaxes/package.json
+          fi
 
       - name: Smoke test local Theme Check
         if: ${{ steps.detect.outputs.build == 'true' }}
@@ -204,7 +218,11 @@ jobs:
           VERSION="${{ steps.detect.outputs.version }}"
           DOCS_SHA="${{ steps.detect.outputs.docs_sha }}"
           THEME_TOOLS_SHA="$(git -C upstream/theme-tools rev-parse HEAD)"
-          GRAMMAR_SHA="$(git -C upstream/theme-tools submodule status packages/vscode-extension/syntaxes | awk '{print $1}' | sed 's/^[+-]//')"
+          if [[ -f upstream/theme-tools/packages/liquid-tm-grammar/package.json ]]; then
+            GRAMMAR_SHA="$(git -C upstream/theme-tools rev-parse HEAD:packages/liquid-tm-grammar)"
+          else
+            GRAMMAR_SHA="$(git -C upstream/theme-tools submodule status packages/vscode-extension/syntaxes | awk '{print $1}' | sed 's/^[+-]//')"
+          fi
           BUNDLE="Shopify-theme-tools-${VERSION}-linux-x64.tar.gz"
           STAGE="$RUNNER_TEMP/shopify-theme-tools-portable"
 
