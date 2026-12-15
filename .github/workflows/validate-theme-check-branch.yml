@@ -232,19 +232,7 @@ jobs:
               [[ "$NODE_SPEC" == "24" ]]
               [[ "$(node --version)" == v24.* ]]
               GRAMMAR_SHA="$(git -C upstream/theme-tools rev-parse HEAD:packages/liquid-tm-grammar)"
-              tar -tf "$BUNDLE" | grep -E '/dist/grammars/liquid(-injection)?\.tmLanguage\.json
-        if: ${{ steps.detect.outputs.build == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: Shopify-theme-tools-${{ steps.detect.outputs.version }}-linux-x64
-          path: |
-            ${{ steps.package.outputs.bundle }}
-            ${{ steps.package.outputs.checksum }}
-            BUILD_METADATA.json
-          compression-level: 0
-          retention-days: 90
-
- > "$RUNNER_TEMP/grammars.txt"
+              tar -tf "$BUNDLE" | grep -E '/dist/grammars/liquid(-injection)?\.tmLanguage\.json$' > "$RUNNER_TEMP/grammars.txt"
               [[ "$(wc -l < "$RUNNER_TEMP/grammars.txt")" -eq 2 ]]
               ;;
             4.1.0)
